@@ -3,9 +3,9 @@
 import React from "react"
 import { styled } from "@mitodl/smoot-design"
 import { money, type Product } from "@/lib/cart"
-import { Card, TextButton } from "@/components/ui"
+import { TextButton } from "@/components/ui"
 
-const Layout = styled(Card)(({ theme }) => ({
+const Layout = styled.div(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr) auto 200px",
   gap: "24px",

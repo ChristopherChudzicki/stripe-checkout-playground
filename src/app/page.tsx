@@ -6,6 +6,6 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const { mode, canceled } = await searchParams
-  return <CartPage modeKey={typeof mode === "string" ? (mode as ModeKey) : undefined} canceled={canceled === "1"} />
+  const { mode } = await searchParams
+  return <CartPage modeKey={typeof mode === "string" ? (mode as ModeKey) : undefined} />
 }

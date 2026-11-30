@@ -6,6 +6,7 @@ import { styled } from "@mitodl/smoot-design"
 import type { Theme } from "@mui/material/styles"
 import { money, type PricedBasket } from "@/lib/cart"
 import type { ModeInfo } from "@/lib/modes"
+import { RiArrowLeftLine, RiCheckLine } from "@remixicon/react"
 
 export const Card = styled.section(({ theme }) => ({
   backgroundColor: theme.custom.colors.white,
@@ -25,7 +26,7 @@ export const Columns = styled.div(({ theme }) => ({
 
 export const Stack = styled.div({ display: "flex", flexDirection: "column", gap: "24px", minWidth: 0 })
 
-export const Heading = styled.h1(({ theme }) => ({ ...theme.typography.h3, margin: "0 0 24px" }))
+export const Heading = styled.h1(({ theme }) => ({ ...theme.typography.h4, margin: "0 0 24px" }))
 export const SectionHeading = styled.h2(({ theme }) => ({ ...theme.typography.h5, margin: "0 0 16px" }))
 
 export const Muted = styled.p(({ theme }) => ({
@@ -86,14 +87,25 @@ const SummaryRow = styled.div<{ variant?: "discount" | "total" }>(({ theme, vari
   }),
 }))
 
-export function OrderSummary({ basket, children }: { basket: PricedBasket; children?: React.ReactNode }) {
+export function OrderSummary({
+  basket,
+  itemLabel,
+  totalLabel = "Total",
+  children,
+}: {
+  basket: PricedBasket
+  /** Defaults to the product's name; the Cart, which shows the product beside it, says "Program price". */
+  itemLabel?: string
+  totalLabel?: string
+  children?: React.ReactNode
+}) {
   const { product, discount } = basket
   return (
     <Card as="aside">
       <SectionHeading>Order summary</SectionHeading>
       {product && (
         <SummaryRow>
-          <span>{product.name}</span>
+          <span>{itemLabel ?? product.name}</span>
           <span>{money(basket.listCents)}</span>
         </SummaryRow>
       )}
@@ -106,7 +118,7 @@ export function OrderSummary({ basket, children }: { basket: PricedBasket; child
         </SummaryRow>
       )}
       <SummaryRow variant="total">
-        <span>Total</span>
+        <span>{totalLabel}</span>
         <span>{money(basket.totalCents)}</span>
       </SummaryRow>
       {children}
@@ -114,36 +126,67 @@ export function OrderSummary({ basket, children }: { basket: PricedBasket; child
   )
 }
 
+/** A step's "← Back to …" link. */
+export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <TextLink href={href} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+      <RiArrowLeftLine size={16} aria-hidden />
+      {children}
+    </TextLink>
+  )
+}
+
+/** A step's footer: a back link on the left, the step's main action on the right. */
+export const StepActions = styled.div({
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "16px",
+  marginTop: "32px",
+})
+
 const StepList = styled.ol(({ theme }) => ({
-  display: "grid",
-  gridAutoFlow: "column",
-  gridAutoColumns: "1fr",
-  gap: "8px",
+  display: "flex",
+  alignItems: "center",
+  gap: "12px",
   listStyle: "none",
-  padding: "8px",
-  margin: "0 0 24px",
-  backgroundColor: theme.custom.colors.white,
-  border: `1px solid ${theme.custom.colors.lightGray2}`,
-  borderRadius: "8px",
+  padding: 0,
+  margin: "0 0 32px",
+  "& > li": { display: "flex", alignItems: "center", gap: "12px", flex: "0 1 auto" },
+  "& > li:not(:last-of-type)::after": {
+    content: '""',
+    width: "64px",
+    height: "1px",
+    backgroundColor: theme.custom.colors.silverGrayLight,
+  },
+  [theme.breakpoints.down("sm")]: {
+    "& > li:not(:last-of-type)::after": { width: "16px" },
+  },
 }))
 
 type StepState = "done" | "current" | "upcoming"
 const stepStyles = (theme: Theme, state: StepState) => ({
-  ...theme.typography.subtitle2,
-  display: "block",
-  textAlign: "center" as const,
-  padding: "10px 8px",
-  borderRadius: "4px",
+  ...(state === "current" ? theme.typography.subtitle2 : theme.typography.body2),
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "8px",
   textDecoration: "none",
-  backgroundColor:
-    state === "current" ? theme.custom.colors.red : state === "done" ? "#f6e6e9" : theme.custom.colors.lightGray1,
-  color:
-    state === "current"
-      ? theme.custom.colors.white
-      : state === "done"
-        ? theme.custom.colors.red
-        : theme.custom.colors.silverGrayDark,
-  "& small": { display: "block", ...theme.typography.body4, opacity: 0.85, marginTop: "2px" },
+  color: state === "upcoming" ? theme.custom.colors.silverGrayDark : theme.custom.colors.darkGray2,
+  "& .dot": {
+    ...theme.typography.subtitle3,
+    flex: "none",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "24px",
+    height: "24px",
+    borderRadius: "50%",
+    boxSizing: "border-box" as const,
+    ...(state === "upcoming"
+      ? { border: `1px solid ${theme.custom.colors.silverGrayLight}`, color: theme.custom.colors.silverGrayDark }
+      : { backgroundColor: theme.custom.colors.red, color: theme.custom.colors.white }),
+  },
 })
 const StepBox = styled.span<{ state: StepState }>(({ theme, state }) => stepStyles(theme, state))
 const StepLink = styled(Link)<{ state: StepState }>(({ theme, state }) => ({
@@ -151,19 +194,20 @@ const StepLink = styled(Link)<{ state: StepState }>(({ theme, state }) => ({
   "&:hover": { textDecoration: "underline" },
 }))
 
-export type StepKey = "cart" | "checkout" | "receipt"
-const STEP_KEYS: StepKey[] = ["cart", "checkout", "receipt"]
+export type StepKey = "cart" | "address" | "payment" | "complete"
+const STEP_KEYS: StepKey[] = ["cart", "address", "payment", "complete"]
 
 /**
- * Cart, Checkout, Receipt. Earlier steps link back while the order is open;
- * once paid, nothing does.
+ * Cart, Address, Payment. Earlier steps link back while the order is open;
+ * once paid, every step shows done and none links.
  */
 export function CheckoutSteps({ current, mode }: { current: StepKey; mode: ModeInfo }) {
   const currentIndex = STEP_KEYS.indexOf(current)
-  const steps: { key: StepKey; label: string; owner: string; href?: string }[] = [
-    { key: "cart", label: "Cart", owner: "MIT Learn", href: `/?mode=${mode.key}` },
-    { key: "checkout", label: "Checkout", owner: mode.checkoutOwner },
-    { key: "receipt", label: "Receipt", owner: "MIT Learn" },
+  const paid = current === "complete"
+  const steps: { key: StepKey; label: string; href?: string }[] = [
+    { key: "cart", label: "Cart", href: `/?mode=${mode.key}` },
+    { key: "address", label: "Address", href: `/address?mode=${mode.key}` },
+    { key: "payment", label: paid ? "Payment complete" : "Payment" },
   ]
   return (
     <StepList aria-label="Checkout steps">
@@ -171,11 +215,11 @@ export function CheckoutSteps({ current, mode }: { current: StepKey; mode: ModeI
         const state: StepState = i < currentIndex ? "done" : i === currentIndex ? "current" : "upcoming"
         const content = (
           <>
+            <span className="dot">{state === "done" ? <RiCheckLine size={16} aria-label="Done:" /> : i + 1}</span>
             {step.label}
-            <small>{step.owner}</small>
           </>
         )
-        const linkable = state === "done" && current !== "receipt" && step.href
+        const linkable = state === "done" && !paid && step.href
         return (
           <li key={step.key} aria-current={state === "current" ? "step" : undefined}>
             {linkable ? (

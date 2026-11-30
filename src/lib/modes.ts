@@ -8,8 +8,6 @@ export type ModeInfo = {
   uiMode: UiMode
   label: string
   blurb: string
-  /** Who draws the Checkout step, for the stepper. */
-  checkoutOwner: string
   /** Whether MIT Open Learning's production Stripe account (run by MIT IS&T) has this mode enabled. */
   enabledForMitol: boolean
 }
@@ -20,7 +18,6 @@ export const MODES: ModeInfo[] = [
     uiMode: "hosted_page",
     label: "Hosted page",
     blurb: "Redirect to Stripe's page. What MITx Online does today.",
-    checkoutOwner: "Stripe's page",
     enabledForMitol: true,
   },
   {
@@ -28,7 +25,6 @@ export const MODES: ModeInfo[] = [
     uiMode: "embedded_page",
     label: "Embedded page",
     blurb: "Stripe's whole checkout in an iframe on our page.",
-    checkoutOwner: "Stripe iframe",
     enabledForMitol: false,
   },
   {
@@ -36,7 +32,6 @@ export const MODES: ModeInfo[] = [
     uiMode: "form",
     label: "Form",
     blurb: "Stripe's payment form and Pay button in an iframe; our page around it.",
-    checkoutOwner: "Stripe form, our page",
     enabledForMitol: false,
   },
   {
@@ -44,7 +39,6 @@ export const MODES: ModeInfo[] = [
     uiMode: "elements",
     label: "Elements",
     blurb: "Only the card field is Stripe's, in an iframe; our page and Pay button.",
-    checkoutOwner: "Our page, Stripe card field",
     enabledForMitol: false,
   },
 ]

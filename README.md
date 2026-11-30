@@ -1,27 +1,30 @@
 # Stripe checkout playground
 
-One cart, paid four ways, to show what each Stripe Checkout Session `ui_mode` lets us design. Every mode uses the same flow, **Cart → Checkout → Receipt**, and differs only where Stripe forces it. Sessions carry the fields MITx Online sends Stripe (one inline price with the discount already applied, inclusive tax, `client_reference_id`, `customer_email`, cards only), so behavior here should carry over to MITx Online. Built like MIT Learn: Next.js app router with thin `page.tsx` files, client components, and `@mitodl/smoot-design`.
+One cart, paid four ways, to show what each Stripe Checkout Session `ui_mode` lets us design. Every mode uses the same flow, **Cart → Address → Payment → Payment complete**, and differs only where Stripe forces it. Sessions carry the fields MITx Online sends Stripe (one inline price with the discount already applied, inclusive tax, `client_reference_id`, `customer_email`, cards only), so behavior here should carry over to MITx Online. Built like MIT Learn: Next.js app router with thin `page.tsx` files, client components, and `@mitodl/smoot-design`.
 
 ## The flow
 
-- **Cart** (`/?mode=…`), the same page in every mode: the program, a discount code, and the learner's details for the export-control check (one line with Edit when on file, a form when missing). The program card uses Learn's default resource image.
-- **Checkout** (`/checkout?mode=…`): a reminder of who is enrolling, then payment. Hosted has no Checkout page of ours; Stripe's page is the step.
-- **Receipt** (`/complete?mode=…&session_id=…`).
+- **Cart** (`/?mode=…`): the program card, the order summary, and a discount code.
+- **Address** (`/address?mode=…`): the learner's legal name and address for the export-control check, filled in when their profile has them. Continuing runs the check, then goes to payment.
+- **Payment** (`/checkout?mode=…`): Stripe's part. Hosted has no page of ours here; the Address step redirects to Stripe's page, whose back arrow returns to Address.
+- **Payment complete** (`/complete?mode=…&session_id=…`): a confirmation with "View receipt" and "Go to dashboard".
 
-A collapsible "Playground settings" sidebar, outside the Learn page, picks the mode, whether the address is on file, whether the export check passes, and whether to outline what Stripe draws. Switching modes on Checkout stays on Checkout (except to hosted, which starts at the Cart).
+A collapsible "Playground settings" sidebar, outside the Learn page, picks the mode, whether the address is on file, whether the export check passes, and whether to outline what Stripe draws, and has a "Start over" button. Switching modes keeps you on the same step where the new mode has it.
 
-Steps already done link back while the order is open. State (basket, details, settings) lives in `sessionStorage`, so it survives the round trip through Stripe's hosted page.
+Steps already done link back while the order is open. State (basket, address, settings) lives in `sessionStorage`, so it survives the round trip through Stripe's hosted page.
 
 ## Where the modes differ, and why
 
 MIT Open Learning's production Stripe account is run by MIT IS&T, not Open Learning, and only `hosted_page` is enabled on it today. This playground runs on a separate test sandbox, so all four modes work here.
 
-| Mode | Checkout step | Export check runs | Why |
-|---|---|---|---|
-| Hosted (`hosted_page`) | Stripe's page; its back arrow goes to `cancel_url` (the Cart) | On the Cart, before the redirect | No hook between the learner's click and the charge |
-| Embedded (`embedded_page`) | Stripe's whole checkout in an iframe | On the Cart, before the iframe loads | Same: no hook before the charge |
-| Form (`form`) | Stripe's form and Pay button, our page and summary | In our `onConfirm`, before `confirm()` | Stripe asks us to confirm |
-| Elements (`elements`) | Stripe's card field, our page and Pay button | In our Pay handler, before `confirm()` | We call `confirm()` ourselves |
+| Mode | Payment step |
+|---|---|
+| Hosted (`hosted_page`) | Stripe's page; its back arrow goes to `cancel_url` (Address) |
+| Embedded (`embedded_page`) | Stripe's whole checkout, with its own summary, in an iframe |
+| Form (`form`) | Stripe's form and Pay button in an iframe; our page and summary |
+| Elements (`elements`) | Stripe's card field in an iframe; our page, summary and Pay button |
+
+Every mode runs the export check when the learner leaves the Address step. Hosted and embedded have no hook between the learner's click and the charge, so that is their last chance; Form and Elements could check at Pay instead, but doing it in one place keeps the flow the same.
 
 Discount codes go in on the Cart in every mode: hosted and embedded can't change a session's price after it loads. Form and Elements could (`runServerUpdate` plus a server-side `sessions.update`), untested here.
 

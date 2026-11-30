@@ -100,7 +100,8 @@ export function sessionParams(
     return {
       ...base,
       success_url: completeUrl,
-      cancel_url: `${origin}/?mode=hosted&canceled=1`,
+      // Stripe's back arrow returns here: the step before payment.
+      cancel_url: `${origin}/address?mode=hosted&canceled=1`,
       ...(branding ? { branding_settings: LEARN_BRANDING } : {}),
     }
   }

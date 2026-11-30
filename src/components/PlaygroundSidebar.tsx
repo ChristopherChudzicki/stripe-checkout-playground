@@ -53,6 +53,17 @@ const IconButton = styled.button({
   font: "inherit",
 })
 
+const SidebarButton = styled.button(({ theme }) => ({
+  ...theme.typography.body3,
+  border: `1px solid ${STRIPE_PURPLE}`,
+  borderRadius: "4px",
+  background: theme.custom.colors.white,
+  color: STRIPE_PURPLE,
+  padding: "4px 10px",
+  cursor: "pointer",
+  "&:hover": { background: "#eeedff" },
+}))
+
 /** The collapsed sidebar: one button, its label written vertically on wide screens. */
 const Rail = styled(IconButton)(({ theme }) => ({
   ...theme.typography.subtitle3,
@@ -138,9 +149,24 @@ function Sidebar() {
   const open = state.sidebarOpen
 
   const switchMode = (key: ModeKey) => {
-    // Stay on Checkout if the new mode has one; otherwise start at the Cart.
-    const onCheckout = pathname === "/checkout" && key !== "hosted"
-    router.push(`${onCheckout ? "/checkout" : "/"}?mode=${key}`, { scroll: false })
+    // Stay on the same step where the new mode has it. Hosted has no Payment
+    // page of ours, so it goes back to Address; a finished order starts over.
+    const page =
+      pathname === "/address" || (pathname === "/checkout" && key === "hosted")
+        ? "/address"
+        : pathname === "/checkout"
+          ? "/checkout"
+          : "/"
+    router.push(`${page}?mode=${key}`, { scroll: false })
+  }
+
+  const startOver = () => {
+    updatePlayground((s) => ({
+      inCart: true,
+      discountCode: null,
+      details: s.addressOnFile ? s.details : EMPTY_DETAILS,
+    }))
+    router.push(`/?mode=${mode.key}`)
   }
 
   if (!open) {
@@ -163,6 +189,11 @@ function Sidebar() {
         </IconButton>
       </TitleRow>
       <small style={{ color: "#6f7175" }}>Not part of the design.</small>
+      <div style={{ marginTop: 12 }}>
+        <SidebarButton type="button" onClick={startOver}>
+          Start over
+        </SidebarButton>
+      </div>
       <Radios
         legend="Stripe integration (ui_mode)"
         note={
@@ -207,8 +238,22 @@ function Sidebar() {
         name="address"
         value={state.addressOnFile ? "onFile" : "missing"}
         choices={[
-          { value: "onFile", label: "On file in their profile" },
-          { value: "missing", label: "Missing" },
+          {
+            value: "onFile",
+            label: (
+              <>
+                On file in their profile<small>The Address step arrives filled in.</small>
+              </>
+            ),
+          },
+          {
+            value: "missing",
+            label: (
+              <>
+                Missing<small>The Address step arrives empty.</small>
+              </>
+            ),
+          },
         ]}
         onChange={(v) =>
           updatePlayground(

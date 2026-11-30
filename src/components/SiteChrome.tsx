@@ -3,6 +3,7 @@
 import React from "react"
 import Link from "next/link"
 import { styled } from "@mitodl/smoot-design"
+import { RiLockLine } from "@remixicon/react"
 import { PlaygroundSidebar } from "./PlaygroundSidebar"
 
 /** The playground's sidebar beside the page that stands in for MIT Learn. */
@@ -51,6 +52,14 @@ const DemoNotice = styled.span(({ theme }) => ({
   color: theme.custom.colors.lightGray2,
 }))
 
+const SecureCheckout = styled.span(({ theme }) => ({
+  ...theme.typography.body2,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "6px",
+  whiteSpace: "nowrap",
+}))
+
 const Main = styled.main({
   flex: 1,
   width: "100%",
@@ -84,7 +93,10 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               charged and no one is enrolled.
             </DemoNotice>
           </Brand>
-          <Link href="/">Cart</Link>
+          <SecureCheckout>
+            <RiLockLine size={16} aria-hidden />
+            Secure checkout
+          </SecureCheckout>
         </Header>
         <Main>{children}</Main>
         <Footer>

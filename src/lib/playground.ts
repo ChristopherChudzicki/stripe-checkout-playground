@@ -2,10 +2,12 @@
 
 import React from "react"
 
-/** The learner's compliance details: what MITx Online's export check needs. */
+/** The learner's legal name and address: what MITx Online's export check needs. */
 export type Details = {
-  name: string
+  firstName: string
+  lastName: string
   line1: string
+  line2: string
   city: string
   state: string
   postal_code: string
@@ -13,15 +15,26 @@ export type Details = {
 }
 
 export const PROFILE_DETAILS: Details = {
-  name: "Test Learner",
+  firstName: "Test",
+  lastName: "Learner",
   line1: "77 Massachusetts Ave",
+  line2: "",
   city: "Cambridge",
   state: "MA",
   postal_code: "02139",
   country: "US",
 }
 
-export const EMPTY_DETAILS: Details = { name: "", line1: "", city: "", state: "", postal_code: "", country: "" }
+export const EMPTY_DETAILS: Details = {
+  firstName: "",
+  lastName: "",
+  line1: "",
+  line2: "",
+  city: "",
+  state: "",
+  postal_code: "",
+  country: "",
+}
 
 export const COUNTRIES: [string, string][] = [
   ["US", "United States"],
@@ -38,7 +51,8 @@ export const needsState = (country: string) => country === "US" || country === "
 
 export function detailsErrors(d: Details): Partial<Record<keyof Details, string>> {
   const errors: Partial<Record<keyof Details, string>> = {}
-  if (!d.name.trim()) errors.name = "Enter your legal name."
+  if (!d.firstName.trim()) errors.firstName = "Enter your legal first name."
+  if (!d.lastName.trim()) errors.lastName = "Enter your legal last name."
   if (!d.country) errors.country = "Choose a country."
   if (!d.line1.trim()) errors.line1 = "Enter a street address."
   if (!d.city.trim()) errors.city = "Enter a city."
@@ -48,12 +62,6 @@ export function detailsErrors(d: Details): Partial<Record<keyof Details, string>
 }
 
 export const detailsComplete = (d: Details) => Object.keys(detailsErrors(d)).length === 0
-
-export function formatDetails(d: Details) {
-  const country = COUNTRIES.find(([code]) => code === d.country)?.[1] ?? d.country
-  const region = [d.state, d.postal_code].filter(Boolean).join(" ")
-  return [d.line1, d.city, region, country].filter(Boolean).join(", ")
-}
 
 /**
  * Everything the playground remembers between pages: the basket, the
@@ -83,7 +91,8 @@ const DEFAULTS: PlaygroundState = {
   sidebarOpen: true,
 }
 
-const KEY = "stripe-playground-state"
+// Bump the suffix when the stored shape changes, so old tabs don't load stale fields.
+const KEY = "stripe-playground-state-v2"
 const listeners = new Set<() => void>()
 let cache: PlaygroundState | undefined
 
