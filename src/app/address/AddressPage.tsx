@@ -63,7 +63,7 @@ export default function AddressPage({ modeKey, canceled }: { modeKey: ModeKey | 
       setBusy("Checking your address…")
       await runExportCheck(state.exportCheck === "fail")
       if (mode.key === "hosted") {
-        setBusy("Opening Stripe…")
+        setBusy("Loading payment…")
         const res = await createSession("hosted_page", {
           branding: state.branding,
           discountCode: state.discountCode,

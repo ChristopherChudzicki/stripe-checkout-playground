@@ -31,7 +31,7 @@ function Payment({ log, onSnapshot, back }: Omit<CheckoutViewProps, "stripePromi
     if (latest.current) onSnapshot(JSON.parse(JSON.stringify(latest.current)))
   }, [sessionKey, onSnapshot])
 
-  if (result.type === "loading") return <p>Loading Stripe&hellip;</p>
+  if (result.type === "loading") return <p>Loading payment form&hellip;</p>
   if (result.type === "error") return <Notice kind="error">{result.error.message}</Notice>
   const c = result.checkout
 
