@@ -1,15 +1,17 @@
 # Stripe checkout playground
 
-One cart, paid four ways, to show what each Stripe Checkout Session `ui_mode` lets us design. Every mode uses the same flow, **Cart → Address → Payment → Payment complete**, and differs only where Stripe forces it. Sessions carry the fields MITx Online sends Stripe (one inline price with the discount already applied, inclusive tax, `client_reference_id`, `customer_email`, cards only), so behavior here should carry over to MITx Online. Built like MIT Learn: Next.js app router with thin `page.tsx` files, client components, and `@mitodl/smoot-design`.
+One cart, paid four ways, to show what each Stripe Checkout Session `ui_mode` lets us design. Every mode uses the same flow, **Cart → Address → Payment**, then returns the learner to Learn's dashboard (or, with a toggle, a Payment complete step), and differs only where Stripe forces it. Sessions carry the fields MITx Online sends Stripe (one inline price with the discount already applied, inclusive tax, `client_reference_id`, `customer_email`, cards only), so behavior here should carry over to MITx Online. Built like MIT Learn: Next.js app router with thin `page.tsx` files, client components, and `@mitodl/smoot-design`.
 
 ## The flow
 
 - **Cart** (`/?mode=…`): the program card, the order summary, and a discount code.
 - **Address** (`/address?mode=…`): the learner's legal name and address for the export-control check, filled in when their profile has them. Continuing runs the check, then goes to payment.
 - **Payment** (`/checkout?mode=…`): Stripe's part. Hosted has no page of ours here; the Address step redirects to Stripe's page, whose back arrow returns to Address.
-- **Payment complete** (`/complete?mode=…&session_id=…`): a confirmation with "View receipt" and "Go to dashboard".
+- **After payment**, Stripe returns the learner to one of two pages, chosen in the sidebar:
+  - **Dashboard** (`/dashboard?mode=…&session_id=…`, the default): a stand-in for Learn's dashboard home with a smoot `Alert` under the header, like Learn's redirect alert, saying the learner is enrolled and the receipt was emailed, with a link to a receipt page (`/receipt?…`).
+  - **Payment complete** (`/complete?mode=…&session_id=…`): a confirmation step with "View receipt" and "Go to dashboard".
 
-A collapsible "Playground settings" sidebar, outside the Learn page, picks the mode, whether the address is on file, whether the export check passes, and whether to outline what Stripe draws, and has a "Start over" button. Switching modes keeps you on the same step where the new mode has it.
+A collapsible "Playground settings" sidebar, outside the Learn page, picks the mode, where the learner lands after paying, whether the address is on file, whether the export check passes, and whether to outline what Stripe draws, and has a "Start over" button. Switching modes keeps you on the same step where the new mode has it; switching the landing page on a confirmation page shows the same session on the other one.
 
 Steps already done link back while the order is open. State (basket, address, settings) lives in `sessionStorage`, so it survives the round trip through Stripe's hosted page.
 

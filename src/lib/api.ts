@@ -1,4 +1,4 @@
-import type { UiMode } from "./modes"
+import type { Landing, UiMode } from "./modes"
 import type { CreateSessionResponse } from "@/app/api/checkout-sessions/route"
 import type { SessionSummary } from "@/app/api/checkout-sessions/[id]/route"
 import type { DiscountResponse } from "@/app/api/basket/discount/route"
@@ -28,11 +28,14 @@ const postJson = <T>(url: string, body: unknown) =>
 
 export const createSession = (
   uiMode: UiMode,
-  extra: { branding?: boolean; discountCode?: string | null } = {},
+  extra: { branding?: boolean; discountCode?: string | null; landing?: Landing } = {},
 ) => postJson<CreateSessionResponse>("/api/checkout-sessions", { uiMode, ...extra })
 
-export async function createClientSecret(uiMode: Exclude<UiMode, "hosted_page">, discountCode: string | null) {
-  const res = await createSession(uiMode, { discountCode })
+export async function createClientSecret(
+  uiMode: Exclude<UiMode, "hosted_page">,
+  extra: { discountCode: string | null; landing: Landing },
+) {
+  const res = await createSession(uiMode, extra)
   if (!("clientSecret" in res)) throw new Error("Expected a client secret")
   return res.clientSecret
 }

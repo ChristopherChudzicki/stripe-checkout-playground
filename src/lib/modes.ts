@@ -52,3 +52,14 @@ export function modeInfo(key: string | undefined | null): ModeInfo {
 export function modeForUiMode(uiMode: string | null | undefined): ModeInfo | undefined {
   return MODES.find((m) => m.uiMode === uiMode)
 }
+
+/** Where the learner lands after paying: our own confirmation page, or Learn's dashboard with an alert. */
+export const LANDINGS = ["dashboard", "complete"] as const
+export type Landing = (typeof LANDINGS)[number]
+
+/**
+ * The page a finished checkout returns to. The server passes Stripe's
+ * `{CHECKOUT_SESSION_ID}` template, which Stripe fills in on redirect.
+ */
+export const returnPath = (landing: Landing, mode: ModeKey, sessionId: string) =>
+  `/${landing}?mode=${mode}&session_id=${sessionId}`

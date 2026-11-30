@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import Stripe from "stripe"
-import { UI_MODES, type UiMode } from "@/lib/modes"
+import { LANDINGS, UI_MODES, type Landing, type UiMode } from "@/lib/modes"
 import { sessionParams, stripe } from "@/lib/stripeServer"
 
 export type CreateSessionResponse = { url: string } | { clientSecret: string }
@@ -10,6 +10,7 @@ export async function POST(request: NextRequest) {
     uiMode?: string
     branding?: boolean
     discountCode?: string | null
+    landing?: string
   }
   if (!UI_MODES.includes(body.uiMode as UiMode)) {
     return NextResponse.json(
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
       sessionParams(uiMode, request.nextUrl.origin, {
         branding: body.branding,
         discountCode: body.discountCode ?? null,
+        landing: LANDINGS.includes(body.landing as Landing) ? (body.landing as Landing) : undefined,
       }),
     )
     const payload: CreateSessionResponse =

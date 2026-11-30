@@ -6,12 +6,15 @@ import { Button } from "@mitodl/smoot-design"
 import { CheckoutElementsProvider, PaymentElement, useCheckoutElements } from "@stripe/react-stripe-js/checkout"
 import { createClientSecret } from "@/lib/api"
 import { LEARN_APPEARANCE } from "@/lib/appearance"
+import { returnPath } from "@/lib/modes"
+import { usePlayground } from "@/lib/playground"
 import { Notice, StepActions } from "@/components/ui"
 import { StripeRegion } from "@/components/experiment"
 import type { CheckoutViewProps } from "./CheckoutPage"
 
 function Payment({ log, onSnapshot, back }: Omit<CheckoutViewProps, "stripePromise" | "state">) {
   const result = useCheckoutElements()
+  const { landing } = usePlayground().state
   const router = useRouter()
   const [error, setError] = React.useState<string>()
   const [busy, setBusy] = React.useState<string>()
@@ -41,7 +44,7 @@ function Payment({ log, onSnapshot, back }: Omit<CheckoutViewProps, "stripePromi
       const res = await c.confirm({ redirect: "if_required" })
       log("confirm result", res.type === "error" ? res.error : { type: res.type, status: res.session.status })
       if (res.type === "error") throw new Error(res.error.message)
-      router.push(`/complete?mode=elements&session_id=${encodeURIComponent(c.id)}`)
+      router.push(returnPath(landing, "elements", encodeURIComponent(c.id)))
     } catch (err) {
       log("payment stopped", String(err))
       setError((err as Error).message)
@@ -77,8 +80,8 @@ function Payment({ log, onSnapshot, back }: Omit<CheckoutViewProps, "stripePromi
 export function ElementsView({ stripePromise, state, log, onSnapshot, back }: CheckoutViewProps) {
   // The provider reads its options once, so create the session once per mount.
   const [clientSecret] = React.useState(() =>
-    createClientSecret("elements", state.discountCode).then((secret) => {
-      log("created elements session", { discountCode: state.discountCode })
+    createClientSecret("elements", { discountCode: state.discountCode, landing: state.landing }).then((secret) => {
+      log("created elements session", { discountCode: state.discountCode, landing: state.landing })
       return secret
     }),
   )

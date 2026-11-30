@@ -67,6 +67,7 @@ export default function AddressPage({ modeKey, canceled }: { modeKey: ModeKey | 
         const res = await createSession("hosted_page", {
           branding: state.branding,
           discountCode: state.discountCode,
+          landing: state.landing,
         })
         if (!("url" in res)) throw new Error("Expected a redirect URL")
         window.location.assign(res.url)

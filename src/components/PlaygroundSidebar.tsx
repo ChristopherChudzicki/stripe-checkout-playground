@@ -4,7 +4,7 @@ import React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { styled } from "@mitodl/smoot-design"
 import { RiArrowLeftSLine, RiSettings3Line } from "@remixicon/react"
-import { MODES, modeInfo, type ModeKey } from "@/lib/modes"
+import { MODES, modeInfo, returnPath, type Landing, type ModeKey } from "@/lib/modes"
 import { EMPTY_DETAILS, PROFILE_DETAILS, updatePlayground, usePlayground } from "@/lib/playground"
 
 const STRIPE_PURPLE = "#635bff"
@@ -144,7 +144,8 @@ function Radios<T extends string>({
 function Sidebar() {
   const router = useRouter()
   const pathname = usePathname()
-  const mode = modeInfo(useSearchParams().get("mode"))
+  const searchParams = useSearchParams()
+  const mode = modeInfo(searchParams.get("mode"))
   const { state } = usePlayground()
   const open = state.sidebarOpen
 
@@ -160,10 +161,20 @@ function Sidebar() {
     router.push(`${page}?mode=${key}`, { scroll: false })
   }
 
+  const switchLanding = (landing: Landing) => {
+    updatePlayground({ landing })
+    // On a confirmation page, show the same session on the other one.
+    const sessionId = searchParams.get("session_id")
+    if ((pathname === "/complete" || pathname === "/dashboard") && sessionId) {
+      router.replace(returnPath(landing, mode.key, encodeURIComponent(sessionId)), { scroll: false })
+    }
+  }
+
   const startOver = () => {
     updatePlayground((s) => ({
       inCart: true,
       discountCode: null,
+      enrolled: false,
       details: s.addressOnFile ? s.details : EMPTY_DETAILS,
     }))
     router.push(`/?mode=${mode.key}`)
@@ -232,6 +243,35 @@ function Sidebar() {
           ),
         }))}
         onChange={switchMode}
+      />
+      <Radios
+        legend="After payment"
+        note={
+          <>
+            Where Stripe returns the learner (<code>success_url</code> / <code>return_url</code>).
+          </>
+        }
+        name="landing"
+        value={state.landing}
+        choices={[
+          {
+            value: "dashboard",
+            label: (
+              <>
+                Learn dashboard<small>With an alert at the top that links to the receipt.</small>
+              </>
+            ),
+          },
+          {
+            value: "complete",
+            label: (
+              <>
+                Payment complete page<small>A confirmation step in the checkout.</small>
+              </>
+            ),
+          },
+        ]}
+        onChange={switchLanding}
       />
       <Radios
         legend="Learner's address"

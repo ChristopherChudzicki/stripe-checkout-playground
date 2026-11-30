@@ -9,12 +9,12 @@ import type { CheckoutViewProps } from "./CheckoutPage"
 
 /** Stripe draws everything here, including its own order summary and Pay button. */
 export function EmbeddedView({ stripePromise, state, log, back }: CheckoutViewProps) {
-  const { discountCode } = state
+  const { discountCode, landing } = state
   const fetchClientSecret = React.useCallback(async () => {
-    const secret = await createClientSecret("embedded_page", discountCode)
-    log("created embedded_page session", { discountCode })
+    const secret = await createClientSecret("embedded_page", { discountCode, landing })
+    log("created embedded_page session", { discountCode, landing })
     return secret
-  }, [discountCode, log])
+  }, [discountCode, landing, log])
 
   return (
     <>

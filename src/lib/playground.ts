@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import type { Landing } from "./modes"
 
 /** The learner's legal name and address: what MITx Online's export check needs. */
 export type Details = {
@@ -75,6 +76,10 @@ export type PlaygroundState = {
   addressOnFile: boolean
   details: Details
   exportCheck: "pass" | "fail"
+  /** Where Stripe sends the learner after paying. */
+  landing: Landing
+  /** Set once a paid session reaches the dashboard, so My Learning lists the program. */
+  enrolled: boolean
   branding: boolean
   outline: boolean
   sidebarOpen: boolean
@@ -86,6 +91,8 @@ const DEFAULTS: PlaygroundState = {
   addressOnFile: true,
   details: PROFILE_DETAILS,
   exportCheck: "pass",
+  landing: "dashboard",
+  enrolled: false,
   branding: true,
   outline: true,
   sidebarOpen: true,

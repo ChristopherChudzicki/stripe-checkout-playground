@@ -3,12 +3,11 @@
 import React from "react"
 import { ButtonLink, styled } from "@mitodl/smoot-design"
 import { RiCheckboxCircleFill } from "@remixicon/react"
-import { getSessionSummary } from "@/lib/api"
-import type { SessionSummary } from "@/app/api/checkout-sessions/[id]/route"
-import { money, priceBasket } from "@/lib/cart"
+import { priceBasket } from "@/lib/cart"
 import { modeForUiMode, modeInfo, type ModeKey } from "@/lib/modes"
 import { usePlayground } from "@/lib/playground"
 import { Card, CheckoutSteps, Columns, Notice, OrderSummary, SectionHeading, TextButton } from "@/components/ui"
+import { ReceiptDetails, useSessionSummary } from "@/components/Receipt"
 
 const DASHBOARD_URL = "https://rc.learn.mit.edu/dashboard"
 
@@ -23,75 +22,12 @@ const Title = styled.h1(({ theme }) => ({
 
 const Body = styled.p(({ theme }) => ({ ...theme.typography.body1, margin: "0 0 24px" }))
 
-const Details = styled.dl(({ theme }) => ({
-  ...theme.typography.body2,
-  display: "grid",
-  gridTemplateColumns: "max-content 1fr",
-  gap: "8px 24px",
-  margin: 0,
-  "& dt": { color: theme.custom.colors.silverGrayDark },
-  "& dd": { margin: 0, wordBreak: "break-word" },
-}))
-
-const Playground = styled.details(({ theme }) => ({
-  ...theme.typography.body3,
-  marginTop: "24px",
-  color: theme.custom.colors.silverGrayDark,
-  "& > summary": { cursor: "pointer", marginBottom: "8px" },
-}))
-
-function Receipt({ summary }: { summary: SessionSummary }) {
-  const a = summary.billingAddress
-  const rows: [string, React.ReactNode][] = [
-    ["Amount paid", summary.amountTotal == null ? "" : money(summary.amountTotal)],
-    ["Email", summary.email],
-    [
-      "Card billing address",
-      a ? [a.line1, a.city, a.state, a.postal_code, a.country].filter(Boolean).join(", ") : "(none collected)",
-    ],
-  ]
-  return (
-    <section id="receipt" style={{ marginTop: 32 }}>
-      <SectionHeading>Receipt</SectionHeading>
-      <Details>
-        {rows.map(([k, v]) => (
-          <React.Fragment key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </React.Fragment>
-        ))}
-      </Details>
-      <Playground>
-        <summary>Stripe session (playground only)</summary>
-        <Details>
-          <dt>ui_mode</dt>
-          <dd>{summary.uiMode}</dd>
-          <dt>client_reference_id</dt>
-          <dd>{summary.clientReferenceId}</dd>
-          <dt>Session</dt>
-          <dd>{summary.id}</dd>
-        </Details>
-      </Playground>
-    </section>
-  )
-}
-
 export default function PaymentComplete({ sessionId, modeKey }: { sessionId?: string; modeKey?: ModeKey }) {
   const { state } = usePlayground()
-  const [summary, setSummary] = React.useState<SessionSummary>()
-  const [error, setError] = React.useState<string>()
+  const { summary, error, paid } = useSessionSummary(sessionId)
   const [receiptOpen, setReceiptOpen] = React.useState(false)
 
-  React.useEffect(() => {
-    if (!sessionId) {
-      setError("No session_id in the URL.")
-      return
-    }
-    getSessionSummary(sessionId).then(setSummary, (err: Error) => setError(err.message))
-  }, [sessionId])
-
   const mode = modeForUiMode(summary?.uiMode) ?? modeInfo(modeKey)
-  const paid = summary?.status === "complete" && summary.paymentStatus === "paid"
   const basket = priceBasket(state)
 
   return (
@@ -129,7 +65,12 @@ export default function PaymentComplete({ sessionId, modeKey }: { sessionId?: st
               <ButtonLink href={DASHBOARD_URL} target="_blank" rel="noreferrer" variant="primary">
                 Go to dashboard
               </ButtonLink>
-              {receiptOpen && <Receipt summary={summary} />}
+              {receiptOpen && (
+                <section id="receipt" style={{ marginTop: 32 }}>
+                  <SectionHeading>Receipt</SectionHeading>
+                  <ReceiptDetails summary={summary} />
+                </section>
+              )}
             </>
           )}
         </Card>

@@ -2,6 +2,7 @@
 
 import React from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { styled } from "@mitodl/smoot-design"
 import { RiLockLine } from "@remixicon/react"
 import { PlaygroundSidebar } from "./PlaygroundSidebar"
@@ -78,7 +79,11 @@ const Footer = styled.footer(({ theme }) => ({
   color: theme.custom.colors.silverGrayDark,
 }))
 
+/** Pages past checkout, where "Secure checkout" no longer applies. */
+const AFTER_CHECKOUT = ["/dashboard", "/receipt"]
+
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
+  const inCheckout = !AFTER_CHECKOUT.includes(usePathname())
   return (
     <Playground>
       <PlaygroundSidebar />
@@ -93,10 +98,12 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               charged and no one is enrolled.
             </DemoNotice>
           </Brand>
-          <SecureCheckout>
-            <RiLockLine size={16} aria-hidden />
-            Secure checkout
-          </SecureCheckout>
+          {inCheckout && (
+            <SecureCheckout>
+              <RiLockLine size={16} aria-hidden />
+              Secure checkout
+            </SecureCheckout>
+          )}
         </Header>
         <Main>{children}</Main>
         <Footer>

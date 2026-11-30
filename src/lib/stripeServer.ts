@@ -1,6 +1,6 @@
 import Stripe from "stripe"
 import { priceBasket } from "./cart"
-import { modeForUiMode, type UiMode } from "./modes"
+import { modeForUiMode, returnPath, type Landing, type UiMode } from "./modes"
 
 let client: Stripe | undefined
 
@@ -60,9 +60,13 @@ function imageUrl(origin: string, path: string) {
 export function sessionParams(
   uiMode: UiMode,
   origin: string,
-  { branding = false, discountCode = null }: { branding?: boolean; discountCode?: string | null } = {},
+  {
+    branding = false,
+    discountCode = null,
+    landing = "dashboard",
+  }: { branding?: boolean; discountCode?: string | null; landing?: Landing } = {},
 ): Stripe.Checkout.SessionCreateParams {
-  const completeUrl = `${origin}/complete?mode=${modeForUiMode(uiMode)!.key}&session_id={CHECKOUT_SESSION_ID}`
+  const completeUrl = origin + returnPath(landing, modeForUiMode(uiMode)!.key, "{CHECKOUT_SESSION_ID}")
   const basket = priceBasket({ inCart: true, discountCode })
   const product = basket.product!
   const base: Stripe.Checkout.SessionCreateParams = {

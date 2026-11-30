@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation"
 import { CheckoutForm, CheckoutFormProvider, useCheckoutForm } from "@stripe/react-stripe-js/checkout"
 import { createClientSecret } from "@/lib/api"
 import { LEARN_APPEARANCE } from "@/lib/appearance"
+import { returnPath } from "@/lib/modes"
+import { usePlayground } from "@/lib/playground"
 import { Notice, StepActions } from "@/components/ui"
 import { StripeRegion } from "@/components/experiment"
 import type { CheckoutViewProps } from "./CheckoutPage"
 
 function Form({ log }: Pick<CheckoutViewProps, "log">) {
   const result = useCheckoutForm()
+  const { landing } = usePlayground().state
   const router = useRouter()
   const [error, setError] = React.useState<string>()
 
@@ -38,7 +41,7 @@ function Form({ log }: Pick<CheckoutViewProps, "log">) {
                 setError(res.error.message)
                 return
               }
-              router.push(`/complete?mode=form&session_id=${encodeURIComponent(checkout.id)}`)
+              router.push(returnPath(landing, "form", encodeURIComponent(checkout.id)))
             } catch (err) {
               // Stripe also throws (e.g. IntegrationError) rather than returning an error.
               log("confirm threw", String(err))
@@ -59,8 +62,8 @@ function Form({ log }: Pick<CheckoutViewProps, "log">) {
 export function FormView({ stripePromise, state, log, back }: CheckoutViewProps) {
   // The provider reads its options once, so create the session once per mount.
   const [clientSecret] = React.useState(() =>
-    createClientSecret("form", state.discountCode).then((secret) => {
-      log("created form session", { discountCode: state.discountCode })
+    createClientSecret("form", { discountCode: state.discountCode, landing: state.landing }).then((secret) => {
+      log("created form session", { discountCode: state.discountCode, landing: state.landing })
       return secret
     }),
   )
