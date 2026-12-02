@@ -84,8 +84,9 @@ export const returnPath = (landing: Landing, mode: ModeKey, sessionId: string) =
   `/${landing}?mode=${mode}&session_id=${sessionId}`
 
 /** How the Learn side of checkout is laid out: a page per step, or every step stacked on one page. */
-export const LAYOUTS = ["pages", "onePage"] as const
+export const LAYOUTS = ["pages", "onePage", "tabs"] as const
 export type Layout = (typeof LAYOUTS)[number]
 
 /** Where the learner starts checkout in each layout. */
-export const cartPath = (layout: Layout, mode: ModeKey) => (layout === "onePage" ? `/one-page?mode=${mode}` : `/?mode=${mode}`)
+export const LAYOUT_PATHS: Record<Layout, string> = { pages: "/", onePage: "/one-page", tabs: "/tabs" }
+export const cartPath = (layout: Layout, mode: ModeKey) => `${LAYOUT_PATHS[layout]}?mode=${mode}`

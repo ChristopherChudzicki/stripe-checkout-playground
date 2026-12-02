@@ -1,6 +1,6 @@
 import Stripe from "stripe"
 import { priceBasket } from "./cart"
-import { modeForUiMode, returnPath, type Landing, type Layout, type UiMode } from "./modes"
+import { LAYOUT_PATHS, modeForUiMode, returnPath, type Landing, type Layout, type UiMode } from "./modes"
 
 let client: Stripe | undefined
 
@@ -107,7 +107,9 @@ export function sessionParams(
       success_url: completeUrl,
       // Stripe's back arrow returns here: the step before payment.
       cancel_url:
-        layout === "onePage" ? `${origin}/one-page?mode=hosted&canceled=1` : `${origin}/address?mode=hosted&canceled=1`,
+        layout === "pages"
+          ? `${origin}/address?mode=hosted&canceled=1`
+          : `${origin}${LAYOUT_PATHS[layout]}?mode=hosted&canceled=1`,
       ...(branding ? { branding_settings: LEARN_BRANDING } : {}),
     }
   }

@@ -166,7 +166,13 @@ function Sidebar() {
   // The checkout pages say which layout they are, so "Start over" from the
   // dashboard or receipt returns to the layout the learner last used.
   const pageLayout: Layout | undefined =
-    pathname === "/one-page" ? "onePage" : ["/", "/address", "/checkout"].includes(pathname) ? "pages" : undefined
+    pathname === "/one-page"
+      ? "onePage"
+      : pathname === "/tabs"
+        ? "tabs"
+        : ["/", "/address", "/checkout"].includes(pathname)
+          ? "pages"
+          : undefined
   React.useEffect(() => {
     if (hydrated && pageLayout && pageLayout !== state.layout) updatePlayground({ layout: pageLayout })
   }, [hydrated, pageLayout, state.layout])
@@ -175,8 +181,8 @@ function Sidebar() {
     // Stay on the same step where the new mode has it. Hosted has no Payment
     // page of ours, so it goes back to Address; a finished order starts over.
     const page =
-      pathname === "/one-page"
-        ? "/one-page"
+      pathname === "/one-page" || pathname === "/tabs"
+        ? pathname
         : pathname === "/address" || (pathname === "/checkout" && key === "hosted")
           ? "/address"
           : pathname === "/checkout"
@@ -279,6 +285,18 @@ function Sidebar() {
                 <small>
                   All three on one scrolling page. A saved address shows as a summary; editing it hides
                   payment until it&apos;s saved and checked again.
+                </small>
+              </>
+            ),
+          },
+          {
+            value: "tabs",
+            label: (
+              <>
+                Tabs
+                <small>
+                  Cart, Address and Payment as tabs on one page. Payment unlocks once the address passes
+                  the check.
                 </small>
               </>
             ),
