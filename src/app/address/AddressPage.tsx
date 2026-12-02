@@ -2,34 +2,14 @@
 
 import React from "react"
 import { useRouter } from "next/navigation"
-import { Button, styled } from "@mitodl/smoot-design"
+import { Button } from "@mitodl/smoot-design"
 import { priceBasket } from "@/lib/cart"
 import { modeInfo, type ModeKey } from "@/lib/modes"
 import { createSession, runExportCheck } from "@/lib/api"
 import { detailsComplete, updatePlayground, usePlayground } from "@/lib/playground"
-import {
-  BackLink,
-  Card,
-  CheckoutSteps,
-  Columns,
-  Heading,
-  Muted,
-  Notice,
-  OrderSummary,
-  StepActions,
-  TextLink,
-} from "@/components/ui"
+import { BackLink, Card, CheckoutSteps, Columns, Notice, OrderSummary, StepActions, TextLink } from "@/components/ui"
 import { AddressFields } from "@/components/cart/AddressFields"
-
-const WhyButton = styled.button(({ theme }) => ({
-  ...theme.typography.body3,
-  color: theme.custom.colors.red,
-  background: "none",
-  border: "none",
-  padding: 0,
-  cursor: "pointer",
-  "&:hover": { textDecoration: "underline" },
-}))
+import { AddressIntro } from "@/components/cart/AddressIntro"
 
 export default function AddressPage({ modeKey, canceled }: { modeKey: ModeKey | undefined; canceled: boolean }) {
   const mode = modeInfo(modeKey)
@@ -37,7 +17,6 @@ export default function AddressPage({ modeKey, canceled }: { modeKey: ModeKey | 
   const router = useRouter()
   const { state, hydrated } = usePlayground()
   const basket = priceBasket(state)
-  const [whyOpen, setWhyOpen] = React.useState(false)
   const [showErrors, setShowErrors] = React.useState(false)
   const [busy, setBusy] = React.useState<string>()
   const [error, setError] = React.useState<string>()
@@ -91,25 +70,7 @@ export default function AddressPage({ modeKey, canceled }: { modeKey: ModeKey | 
       <Columns>
         <Card>
           <form onSubmit={proceed} noValidate>
-            <Heading style={{ marginBottom: 4 }}>Your address</Heading>
-            <Muted style={{ margin: "0 0 24px" }}>
-              Required to enroll.{" "}
-              <WhyButton
-                type="button"
-                aria-expanded={whyOpen}
-                aria-controls="address-why"
-                onClick={() => setWhyOpen((o) => !o)}
-              >
-                Why?
-              </WhyButton>
-            </Muted>
-            {whyOpen && (
-              <Muted id="address-why" style={{ margin: "-16px 0 24px" }}>
-                U.S. export regulations require MIT to check who enrolls, using your legal name and
-                address. They aren&apos;t used for billing; you&apos;ll give your card&apos;s billing
-                details at payment.
-              </Muted>
-            )}
+            <AddressIntro />
             <AddressFields details={state.details} showErrors={showErrors} />
             {error && (
               <Notice kind="error" style={{ marginTop: 24 }}>

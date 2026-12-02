@@ -1,4 +1,4 @@
-import type { Landing, UiMode } from "./modes"
+import type { Landing, Layout, UiMode } from "./modes"
 import type { CreateSessionResponse } from "@/app/api/checkout-sessions/route"
 import type { SessionSummary } from "@/app/api/checkout-sessions/[id]/route"
 import type { DiscountResponse } from "@/app/api/basket/discount/route"
@@ -28,7 +28,7 @@ const postJson = <T>(url: string, body: unknown) =>
 
 export const createSession = (
   uiMode: UiMode,
-  extra: { branding?: boolean; discountCode?: string | null; landing?: Landing } = {},
+  extra: { branding?: boolean; discountCode?: string | null; landing?: Landing; layout?: Layout } = {},
 ) => postJson<CreateSessionResponse>("/api/checkout-sessions", { uiMode, ...extra })
 
 export async function createClientSecret(

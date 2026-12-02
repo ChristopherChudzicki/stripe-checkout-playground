@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import type { Landing } from "./modes"
+import type { Landing, Layout } from "./modes"
 
 /** The learner's legal name and address: what MITx Online's export check needs. */
 export type Details = {
@@ -64,6 +64,10 @@ export function detailsErrors(d: Details): Partial<Record<keyof Details, string>
 
 export const detailsComplete = (d: Details) => Object.keys(detailsErrors(d)).length === 0
 
+/** Compares details by value, ignoring surrounding whitespace the check wouldn't see. */
+export const detailsKey = (d: Details) =>
+  JSON.stringify(Object.entries(d).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, v.trim()]))
+
 /**
  * Everything the playground remembers between pages: the basket, the
  * learner's details, and the demo settings. Kept in sessionStorage so the
@@ -76,6 +80,13 @@ export type PlaygroundState = {
   addressOnFile: boolean
   details: Details
   exportCheck: "pass" | "fail"
+  /** A page per step, or every step stacked on one page. */
+  layout: Layout
+  /**
+   * The details the export check last passed for, as `detailsKey` writes
+   * them. The one-page layout unlocks Payment only while they still match.
+   */
+  checkedDetails: string | null
   /** Where Stripe sends the learner after paying. */
   landing: Landing
   /** Set once a paid session reaches the dashboard, so My Learning lists the program. */
@@ -91,6 +102,8 @@ const DEFAULTS: PlaygroundState = {
   addressOnFile: true,
   details: PROFILE_DETAILS,
   exportCheck: "pass",
+  layout: "pages",
+  checkedDetails: null,
   landing: "dashboard",
   enrolled: false,
   branding: true,

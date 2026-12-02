@@ -1,6 +1,6 @@
 import Stripe from "stripe"
 import { priceBasket } from "./cart"
-import { modeForUiMode, returnPath, type Landing, type UiMode } from "./modes"
+import { modeForUiMode, returnPath, type Landing, type Layout, type UiMode } from "./modes"
 
 let client: Stripe | undefined
 
@@ -64,7 +64,8 @@ export function sessionParams(
     branding = false,
     discountCode = null,
     landing = "dashboard",
-  }: { branding?: boolean; discountCode?: string | null; landing?: Landing } = {},
+    layout = "pages",
+  }: { branding?: boolean; discountCode?: string | null; landing?: Landing; layout?: Layout } = {},
 ): Stripe.Checkout.SessionCreateParams {
   const completeUrl = origin + returnPath(landing, modeForUiMode(uiMode)!.key, "{CHECKOUT_SESSION_ID}")
   const basket = priceBasket({ inCart: true, discountCode })
@@ -105,7 +106,8 @@ export function sessionParams(
       ...base,
       success_url: completeUrl,
       // Stripe's back arrow returns here: the step before payment.
-      cancel_url: `${origin}/address?mode=hosted&canceled=1`,
+      cancel_url:
+        layout === "onePage" ? `${origin}/one-page?mode=hosted&canceled=1` : `${origin}/address?mode=hosted&canceled=1`,
       ...(branding ? { branding_settings: LEARN_BRANDING } : {}),
     }
   }

@@ -12,7 +12,7 @@ import { Notice, StepActions } from "@/components/ui"
 import { StripeRegion } from "@/components/experiment"
 import type { CheckoutViewProps } from "./CheckoutPage"
 
-function Payment({ log, onSnapshot, back }: Omit<CheckoutViewProps, "stripePromise" | "state">) {
+function Payment({ log, onSnapshot, back, beforeConfirm }: Omit<CheckoutViewProps, "stripePromise" | "state">) {
   const result = useCheckoutElements()
   const { landing } = usePlayground().state
   const router = useRouter()
@@ -39,6 +39,11 @@ function Payment({ log, onSnapshot, back }: Omit<CheckoutViewProps, "stripePromi
     setError(undefined)
     // Stripe's actions can throw as well as return {type: "error"}.
     try {
+      if (beforeConfirm) {
+        setBusy("Checking your address…")
+        log("running checks before confirm()")
+        await beforeConfirm()
+      }
       setBusy("Paying…")
       log("calling confirm()")
       const res = await c.confirm({ redirect: "if_required" })
@@ -77,7 +82,7 @@ function Payment({ log, onSnapshot, back }: Omit<CheckoutViewProps, "stripePromi
   )
 }
 
-export function ElementsView({ stripePromise, state, log, onSnapshot, back }: CheckoutViewProps) {
+export function ElementsView({ stripePromise, state, log, onSnapshot, back, beforeConfirm }: CheckoutViewProps) {
   // The provider reads its options once, so create the session once per mount.
   const [clientSecret] = React.useState(() =>
     createClientSecret("elements", { discountCode: state.discountCode, landing: state.landing }).then((secret) => {
@@ -91,7 +96,7 @@ export function ElementsView({ stripePromise, state, log, onSnapshot, back }: Ch
       stripe={stripePromise}
       options={{ clientSecret, elementsOptions: { appearance: LEARN_APPEARANCE } }}
     >
-      <Payment log={log} onSnapshot={onSnapshot} back={back} />
+      <Payment log={log} onSnapshot={onSnapshot} back={back} beforeConfirm={beforeConfirm} />
     </CheckoutElementsProvider>
   )
 }

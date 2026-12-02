@@ -4,7 +4,16 @@ import React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { styled } from "@mitodl/smoot-design"
 import { RiArrowLeftSLine, RiSettings3Line } from "@remixicon/react"
-import { MODES, modeInfo, returnPath, type Landing, type ModeKey } from "@/lib/modes"
+import {
+  MODES,
+  cartPath,
+  modeInfo,
+  returnPath,
+  type Landing,
+  type Layout,
+  type ModeGroup,
+  type ModeKey,
+} from "@/lib/modes"
 import { EMPTY_DETAILS, PROFILE_DETAILS, updatePlayground, usePlayground } from "@/lib/playground"
 
 const STRIPE_PURPLE = "#635bff"
@@ -116,7 +125,7 @@ function Radios<T extends string>({
   note?: React.ReactNode
   name: string
   value: T
-  choices: { value: T; label: React.ReactNode; heading?: string; headingNote?: React.ReactNode }[]
+  choices: { value: T; label: React.ReactNode; heading?: string }[]
   onChange: (v: T) => void
 }) {
   return (
@@ -126,7 +135,6 @@ function Radios<T extends string>({
       {choices.map((c) => (
         <React.Fragment key={c.value}>
           {c.heading && <SubGroup>{c.heading}</SubGroup>}
-          {c.headingNote && <Note>{c.headingNote}</Note>}
           <label>
             <input type="radio" name={name} checked={value === c.value} onChange={() => onChange(c.value)} />
             <span>{c.label}</span>
@@ -135,6 +143,12 @@ function Radios<T extends string>({
       ))}
     </Group>
   )
+}
+
+const GROUP_HEADINGS: Record<ModeGroup, string> = {
+  ready: "Ready now",
+  needsKey: "May have increased PCI requirements and needs publishable key from IS&T",
+  notRecommended: "Not recommended",
 }
 
 /**
@@ -146,19 +160,34 @@ function Sidebar() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const mode = modeInfo(searchParams.get("mode"))
-  const { state } = usePlayground()
+  const { state, hydrated } = usePlayground()
   const open = state.sidebarOpen
+
+  // The checkout pages say which layout they are, so "Start over" from the
+  // dashboard or receipt returns to the layout the learner last used.
+  const pageLayout: Layout | undefined =
+    pathname === "/one-page" ? "onePage" : ["/", "/address", "/checkout"].includes(pathname) ? "pages" : undefined
+  React.useEffect(() => {
+    if (hydrated && pageLayout && pageLayout !== state.layout) updatePlayground({ layout: pageLayout })
+  }, [hydrated, pageLayout, state.layout])
 
   const switchMode = (key: ModeKey) => {
     // Stay on the same step where the new mode has it. Hosted has no Payment
     // page of ours, so it goes back to Address; a finished order starts over.
     const page =
-      pathname === "/address" || (pathname === "/checkout" && key === "hosted")
-        ? "/address"
-        : pathname === "/checkout"
-          ? "/checkout"
-          : "/"
+      pathname === "/one-page"
+        ? "/one-page"
+        : pathname === "/address" || (pathname === "/checkout" && key === "hosted")
+          ? "/address"
+          : pathname === "/checkout"
+            ? "/checkout"
+            : cartPath(state.layout, key).split("?")[0]
     router.push(`${page}?mode=${key}`, { scroll: false })
+  }
+
+  const switchLayout = (layout: Layout) => {
+    updatePlayground({ layout })
+    router.push(cartPath(layout, mode.key), { scroll: false })
   }
 
   const switchLanding = (landing: Landing) => {
@@ -176,8 +205,9 @@ function Sidebar() {
       discountCode: null,
       enrolled: false,
       details: s.addressOnFile ? s.details : EMPTY_DETAILS,
+      checkedDetails: null,
     }))
-    router.push(`/?mode=${mode.key}`)
+    router.push(cartPath(state.layout, mode.key))
   }
 
   if (!open) {
@@ -209,8 +239,8 @@ function Sidebar() {
         legend="Stripe integration (ui_mode)"
         note={
           <>
-            MITOL&apos;s Stripe account is run by MIT IS&amp;T, not Open Learning. This playground
-            uses a separate sandbox, so all four work here.
+            All four work on MITOL&apos;s Stripe account, which MIT IS&amp;T runs. This playground
+            uses a separate sandbox.
           </>
         }
         name="mode"
@@ -218,23 +248,7 @@ function Sidebar() {
         choices={MODES.map((m, i) => ({
           value: m.key,
           heading:
-            i === 0 || m.enabledForMitol !== MODES[i - 1].enabledForMitol
-              ? m.enabledForMitol
-                ? "Enabled on MITOL's account"
-                : "Not enabled on MITOL's account"
-              : undefined,
-          headingNote:
-            !m.enabledForMitol && MODES[i - 1]?.enabledForMitol ? (
-              <>
-                Stripe iframes on our own page add a small PCI step: confirming our page&apos;s
-                scripts can&apos;t tamper with the payment form (PCI DSS 6.4.3, 11.6.1). A strict
-                Content Security Policy is a common way to meet it. A redirect to Stripe&apos;s page
-                is exempt.{" "}
-                <a href="https://www.pcisecuritystandards.org/faqs/1588" target="_blank" rel="noreferrer">
-                  PCI FAQ
-                </a>
-              </>
-            ) : undefined,
+            i === 0 || m.group !== MODES[i - 1].group ? GROUP_HEADINGS[m.group] : undefined,
           label: (
             <>
               <strong>{m.label}</strong> <code>{m.uiMode}</code>
@@ -243,6 +257,34 @@ function Sidebar() {
           ),
         }))}
         onChange={switchMode}
+      />
+      <Radios
+        legend="Checkout layout"
+        name="layout"
+        value={state.layout}
+        choices={[
+          {
+            value: "pages",
+            label: (
+              <>
+                A page per step<small>Cart, Address and Payment are separate pages.</small>
+              </>
+            ),
+          },
+          {
+            value: "onePage",
+            label: (
+              <>
+                One page
+                <small>
+                  All three on one scrolling page. Form and Elements check the address when the learner
+                  pays; hosted and embedded lock payment until the address passes.
+                </small>
+              </>
+            ),
+          },
+        ]}
+        onChange={switchLayout}
       />
       <Radios
         legend="After payment"

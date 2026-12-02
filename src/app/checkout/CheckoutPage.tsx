@@ -19,6 +19,11 @@ export type CheckoutViewProps = {
   onSnapshot: (s: unknown) => void
   /** The "Back to address" link, which each view places beside its own actions. */
   back: React.ReactNode
+  /**
+   * Runs after the learner clicks Pay and before `confirm()`, for modes that
+   * allow it. Rejecting stops the payment; its message is shown to the learner.
+   */
+  beforeConfirm?: () => Promise<void>
 }
 
 export default function CheckoutPage({

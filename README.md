@@ -7,26 +7,29 @@ One cart, paid four ways, to show what each Stripe Checkout Session `ui_mode` le
 - **Cart** (`/?mode=…`): the program card, the order summary, and a discount code.
 - **Address** (`/address?mode=…`): the learner's legal name and address for the export-control check, filled in when their profile has them. Continuing runs the check, then goes to payment.
 - **Payment** (`/checkout?mode=…`): Stripe's part. Hosted has no page of ours here; the Address step redirects to Stripe's page, whose back arrow returns to Address.
+- **One page** (`/one-page?mode=…`, "One page" in the sidebar): Cart, Address and Payment stacked on one scrolling page, beside a sticky order summary with the discount code. In Form and Elements, payment is open from the start and the export check runs when the learner clicks Pay, before `confirm()`; the address stays editable throughout. Hosted and embedded charge on Stripe's own Pay button, so their payment stays locked until the export check passes, and only for the exact address it passed; editing any field locks it again until the learner confirms. In hosted mode the Payment section holds a button that redirects to Stripe's page, whose back arrow returns to it. Changing the discount after payment opens creates a new session at the new price.
 - **After payment**, Stripe returns the learner to one of two pages, chosen in the sidebar:
   - **Dashboard** (`/dashboard?mode=…&session_id=…`, the default): a stand-in for Learn's dashboard home with a smoot `Alert` under the header, like Learn's redirect alert, saying the learner is enrolled and the receipt was emailed, with a link to a receipt page (`/receipt?…`).
   - **Payment complete** (`/complete?mode=…&session_id=…`): a confirmation step with "View receipt" and "Go to dashboard".
 
-A collapsible "Playground settings" sidebar, outside the Learn page, picks the mode, where the learner lands after paying, whether the address is on file, whether the export check passes, and whether to outline what Stripe draws, and has a "Start over" button. Switching modes keeps you on the same step where the new mode has it; switching the landing page on a confirmation page shows the same session on the other one.
+A collapsible "Playground settings" sidebar, outside the Learn page, picks the mode, the layout (a page per step, or one page), where the learner lands after paying, whether the address is on file, whether the export check passes, and whether to outline what Stripe draws, and has a "Start over" button. Switching modes keeps you on the same step where the new mode has it; switching the landing page on a confirmation page shows the same session on the other one.
 
 Steps already done link back while the order is open. State (basket, address, settings) lives in `sessionStorage`, so it survives the round trip through Stripe's hosted page.
 
 ## Where the modes differ, and why
 
-MIT Open Learning's production Stripe account is run by MIT IS&T, not Open Learning, and only `hosted_page` is enabled on it today. This playground runs on a separate test sandbox, so all four modes work here.
+MIT Open Learning's Stripe account is run by MIT IS&T, not Open Learning. All four modes work on it; MITx Online uses `hosted_page`. The other three run Stripe's UI on our page, so they need a publishable key (MITOL's is on its way from IS&T) and may bring more PCI work. This playground runs on a separate test sandbox.
 
 | Mode | Payment step |
 |---|---|
 | Hosted (`hosted_page`) | Stripe's page; its back arrow goes to `cancel_url` (Address) |
-| Embedded (`embedded_page`) | Stripe's whole checkout, with its own summary, in an iframe |
 | Form (`form`) | Stripe's form and Pay button in an iframe; our page and summary |
 | Elements (`elements`) | Stripe's card field in an iframe; our page, summary and Pay button |
+| Embedded (`embedded_page`) | Stripe's whole checkout, with its own summary, in an iframe |
 
-Every mode runs the export check when the learner leaves the Address step. Hosted and embedded have no hook between the learner's click and the charge, so that is their last chance; Form and Elements could check at Pay instead, but doing it in one place keeps the flow the same.
+The sidebar marks embedded "not recommended": it repeats our order summary and email field, and it charges on its own Pay button.
+
+With a page per step, every mode runs the export check when the learner leaves the Address step. Hosted and embedded have no hook between the learner's click and the charge, so that is their last chance. Form and Elements charge only when our code calls `confirm()`, so the one-page layout checks there instead. If that check fails in Form, the form stays locked (see Findings), so the learner gets a new session and re-enters the card; Elements just shows the error.
 
 Discount codes go in on the Cart in every mode: hosted and embedded can't change a session's price after it loads. Form and Elements could (`runServerUpdate` plus a server-side `sessions.update`), untested here.
 
