@@ -3,18 +3,20 @@
 import React from "react"
 import { Button, styled } from "@mitodl/smoot-design"
 import { loadStripe } from "@stripe/stripe-js"
-import { RiCheckLine, RiLockLine } from "@remixicon/react"
+import { RiLockLine } from "@remixicon/react"
 import { PRODUCT, priceBasket } from "@/lib/cart"
 import { modeInfo, type ModeKey } from "@/lib/modes"
 import { createSession, runExportCheck } from "@/lib/api"
 import {
+  COUNTRIES,
   detailsComplete,
   detailsKey,
   updatePlayground,
   usePlayground,
+  type Details,
   type PlaygroundState,
 } from "@/lib/playground"
-import { Card, Heading, Muted, Notice, OrderSummary, StepActions } from "@/components/ui"
+import { Card, Heading, Muted, Notice, OrderSummary, StepActions, TextButton } from "@/components/ui"
 import { ProductCard } from "@/components/cart/ProductCard"
 import { DiscountCodeField } from "@/components/cart/DiscountCodeField"
 import { AddressFields } from "@/components/cart/AddressFields"
@@ -69,13 +71,16 @@ const Locked = styled.div(({ theme }) => ({
   color: theme.custom.colors.silverGrayDark,
 }))
 
-const Confirmed = styled.p(({ theme }) => ({
+const SummaryRow = styled.div(({ theme }) => ({
   ...theme.typography.body2,
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "6px",
-  margin: 0,
-  color: theme.custom.colors.green,
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  gap: "16px",
+  padding: "16px",
+  borderRadius: "6px",
+  border: `1px solid ${theme.custom.colors.lightGray2}`,
+  "& p": { margin: 0 },
 }))
 
 const scrollToSection = (key: SectionKey) =>
@@ -97,30 +102,35 @@ export default function OnePageCheckout({
   const { entries, log } = useExperimentLog()
   const [snapshot, setSnapshot] = React.useState<unknown>()
 
-  const [showAddressErrors, setShowAddressErrors] = React.useState(false)
+  // The address is either a form or a summary with an Edit button, the same in
+  // every mode. Payment shows only while it's a summary, so editing hides it.
+  // `null` until hydrated, when a complete address on file starts as the summary.
+  const [editing, setEditing] = React.useState<boolean | null>(null)
+  // What Edit started from, so Cancel can put it back.
+  const [beforeEdit, setBeforeEdit] = React.useState<Details | null>(null)
+  React.useEffect(() => {
+    if (!hydrated) return
+    if (editing === null) setEditing(!(state.addressOnFile && detailsComplete(state.details)))
+    // The sidebar can clear the address out from under the summary.
+    else if (!editing && !detailsComplete(state.details)) setEditing(true)
+  }, [hydrated, editing, state.addressOnFile, state.details])
 
-  // Hosted and embedded charge on Stripe's own Pay button, so their payment
-  // opens only for the exact details the export check passed, and editing any
-  // field locks it again. Form and Elements charge only when our code calls
-  // confirm(), so they stay open and run the check at Pay instead.
   const checkAtPay = mode.hookBeforeCharge
   const checked = hydrated && state.checkedDetails === detailsKey(state.details)
-  const changedSinceCheck = hydrated && state.checkedDetails !== null && !checked
-  const paymentOpen = hydrated && !!basket.product && (checkAtPay || checked)
+  const paymentVisible = hydrated && !!basket.product && editing === false
 
-  // Read at Pay time, not when the payment form last rendered.
+  // Stripe's UI stays mounted, hidden, while the learner edits the address, so
+  // a card already typed into Form or Elements survives the edit.
+  const [paymentMounted, setPaymentMounted] = React.useState(false)
+  React.useEffect(() => {
+    if (paymentVisible) setPaymentMounted(true)
+  }, [paymentVisible])
+
+  // Read when the check runs, not when the payment form last rendered.
   const latest = React.useRef(state)
   latest.current = state
-  const beforeConfirm = React.useCallback(async () => {
+  const runCheck = React.useCallback(async () => {
     const { details, exportCheck } = latest.current
-    if (!detailsComplete(details)) {
-      setShowAddressErrors(true)
-      scrollToSection("address")
-      throw new Error("Complete your address above, then pay.")
-    }
-    setShowAddressErrors(false)
-    // Paying saves the address to the learner's profile.
-    updatePlayground({ addressOnFile: true })
     try {
       await runExportCheck(exportCheck === "fail")
       updatePlayground({ checkedDetails: detailsKey(details) })
@@ -130,13 +140,32 @@ export default function OnePageCheckout({
     }
   }, [])
 
+  const saveAddress = async () => {
+    // Saving writes the address to the learner's profile, then checks it.
+    updatePlayground({ addressOnFile: true })
+    await runCheck()
+    setEditing(false)
+    setBeforeEdit(null)
+    requestAnimationFrame(() => scrollToSection("payment"))
+  }
+  const editAddress = () => {
+    setBeforeEdit(state.details)
+    setEditing(true)
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#${sectionId("address")} input`)?.focus())
+  }
+  const cancelEdit = () => {
+    if (beforeEdit) updatePlayground({ details: beforeEdit })
+    setBeforeEdit(null)
+    setEditing(false)
+  }
+
   // Coming back from the hosted page's back arrow: return to where the learner left.
   const [cameBack, setCameBack] = React.useState(false)
   React.useEffect(() => {
-    if (!hydrated || !canceled || cameBack) return
+    if (!hydrated || editing === null || !canceled || cameBack) return
     setCameBack(true)
-    requestAnimationFrame(() => scrollToSection(paymentOpen ? "payment" : "address"))
-  }, [hydrated, canceled, cameBack, paymentOpen])
+    requestAnimationFrame(() => scrollToSection(paymentVisible ? "payment" : "address"))
+  }, [hydrated, editing, canceled, cameBack, paymentVisible])
 
   return (
     <>
@@ -148,14 +177,16 @@ export default function OnePageCheckout({
 
         <Section id={sectionId("address")} style={{ gridArea: "address" }} aria-labelledby="heading-address">
           {basket.product ? (
-            <AddressSection
-              state={state}
-              checked={checked}
-              checkAtPay={checkAtPay}
-              showErrors={showAddressErrors}
-              setShowErrors={setShowAddressErrors}
-              onPassed={() => requestAnimationFrame(() => scrollToSection("payment"))}
-            />
+            editing !== null && (
+              <AddressSection
+                details={state.details}
+                editing={editing}
+                canCancel={!!beforeEdit && detailsComplete(beforeEdit)}
+                onEdit={editAddress}
+                onCancel={cancelEdit}
+                onSave={saveAddress}
+              />
+            )
           ) : (
             <>
               <Heading as="h2" id="heading-address">
@@ -170,36 +201,41 @@ export default function OnePageCheckout({
           <Heading as="h2" id="heading-payment">
             Payment
           </Heading>
-          {canceled && paymentOpen && (
+          {canceled && paymentVisible && (
             <Notice kind="warn" style={{ marginBottom: 24 }}>
               You left the payment page without paying. Nothing was charged.
             </Notice>
           )}
-          {paymentOpen ? (
-            <PaymentBody
-              // A new basket total needs a new session: hosted and embedded
-              // sessions can't change price once created.
-              key={state.discountCode ?? ""}
-              mode={mode.key}
-              state={state}
-              view={
-                stripePromise && {
-                  stripePromise,
-                  state,
-                  log,
-                  onSnapshot: setSnapshot,
-                  back: null,
-                  beforeConfirm: checkAtPay ? beforeConfirm : undefined,
-                }
-              }
-            />
-          ) : (
+          {!paymentVisible && (
             <Locked>
               <RiLockLine size={20} aria-hidden />
-              {changedSinceCheck
-                ? "Your address changed. Confirm it above to continue."
-                : "Payment opens once your address is confirmed."}
+              {basket.product ? "Save your address above to continue to payment." : "Add a program to your cart first."}
             </Locked>
+          )}
+          {paymentMounted && (
+            <div hidden={!paymentVisible}>
+              <PaymentBody
+                // A new basket total needs a new session: hosted and embedded
+                // sessions can't change price once created.
+                key={state.discountCode ?? ""}
+                mode={mode.key}
+                state={state}
+                checked={checked}
+                runCheck={runCheck}
+                view={
+                  stripePromise && {
+                    stripePromise,
+                    state,
+                    log,
+                    onSnapshot: setSnapshot,
+                    back: null,
+                    // Form and Elements charge only when our code calls
+                    // confirm(), so the check runs again at Pay.
+                    beforeConfirm: checkAtPay ? runCheck : undefined,
+                  }
+                }
+              />
+            </div>
           )}
         </Section>
 
@@ -242,74 +278,97 @@ function CartSection() {
   )
 }
 
+const countryName = (code: string) => COUNTRIES.find(([c]) => c === code)?.[1] ?? code
+
+function AddressSummary({ details, onEdit }: { details: Details; onEdit: () => void }) {
+  const region = [details.state, details.postal_code].map((s) => s.trim()).filter(Boolean).join(" ")
+  const address = [details.line1, details.line2, details.city, region, countryName(details.country)]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(", ")
+  return (
+    <SummaryRow>
+      <div>
+        <p>
+          <strong>
+            {details.firstName.trim()} {details.lastName.trim()}
+          </strong>
+        </p>
+        <p>{address}</p>
+      </div>
+      <TextButton type="button" onClick={onEdit} aria-label="Edit your address">
+        Edit
+      </TextButton>
+    </SummaryRow>
+  )
+}
+
 function AddressSection({
-  state,
-  checked,
-  checkAtPay,
-  showErrors,
-  setShowErrors,
-  onPassed,
+  details,
+  editing,
+  canCancel,
+  onEdit,
+  onCancel,
+  onSave,
 }: {
-  state: PlaygroundState
-  checked: boolean
-  /** The check runs when the learner pays, so this section has no button of its own. */
-  checkAtPay: boolean
-  showErrors: boolean
-  setShowErrors: (show: boolean) => void
-  onPassed: () => void
+  details: Details
+  editing: boolean
+  /** Whether there's a saved address to go back to. */
+  canCancel: boolean
+  onEdit: () => void
+  onCancel: () => void
+  /** Saves the address and runs the export check; rejects when the check fails. */
+  onSave: () => Promise<void>
 }) {
+  const [showErrors, setShowErrors] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string>()
 
-  const proceed = async (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(undefined)
-    if (!detailsComplete(state.details)) {
+    if (!detailsComplete(details)) {
       setShowErrors(true)
       return
     }
     setShowErrors(false)
-    // Continuing saves the address to the learner's profile.
-    updatePlayground({ addressOnFile: true })
-    const key = detailsKey(state.details)
     setBusy(true)
     try {
-      // The check runs before any payment UI loads: hosted and embedded have
-      // no hook between the learner's click on Pay and the charge.
-      await runExportCheck(state.exportCheck === "fail")
-      updatePlayground({ checkedDetails: key })
-      onPassed()
+      await onSave()
     } catch (err) {
-      updatePlayground({ checkedDetails: null })
       setError((err as Error).message)
     } finally {
       setBusy(false)
     }
   }
 
+  if (!editing) {
+    return (
+      <>
+        <AddressIntro as="h2" id="heading-address" />
+        <AddressSummary details={details} onEdit={onEdit} />
+      </>
+    )
+  }
   return (
-    <form onSubmit={proceed} noValidate>
+    <form onSubmit={save} noValidate>
       <AddressIntro as="h2" id="heading-address" />
-      <AddressFields details={state.details} showErrors={showErrors} />
+      <AddressFields details={details} showErrors={showErrors} />
       {error && (
         <Notice kind="error" style={{ marginTop: 24 }}>
           {error}
         </Notice>
       )}
-      {!checkAtPay && (
-        <StepActions style={{ justifyContent: "flex-end" }}>
-          {checked ? (
-            <Confirmed>
-              <RiCheckLine size={18} aria-hidden />
-              Address confirmed
-            </Confirmed>
-          ) : (
-            <Button type="submit" variant="primary" disabled={busy}>
-              {busy ? "Checking your address…" : "Continue to payment"}
-            </Button>
-          )}
-        </StepActions>
-      )}
+      <StepActions style={{ justifyContent: "flex-end" }}>
+        {canCancel && (
+          <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        )}
+        <Button type="submit" variant="primary" disabled={busy}>
+          {busy ? "Checking your address…" : canCancel ? "Save address" : "Continue to payment"}
+        </Button>
+      </StepActions>
     </form>
   )
 }
@@ -317,21 +376,68 @@ function AddressSection({
 function PaymentBody({
   mode,
   state,
+  checked,
+  runCheck,
   view,
 }: {
   mode: ModeKey
   state: PlaygroundState
+  /** Whether the export check passed for the address as it stands. */
+  checked: boolean
+  runCheck: () => Promise<void>
   view: CheckoutViewProps | null
 }) {
-  if (mode === "hosted") return <HostedPayment state={state} />
+  if (mode === "hosted") return <HostedPayment state={state} checked={checked} runCheck={runCheck} />
   if (!view) return <Notice kind="error">This mode needs a publishable key.</Notice>
-  if (mode === "embedded") return <EmbeddedView {...view} />
+  if (mode === "embedded") {
+    // Embedded charges on Stripe's own Pay button, so the check has to pass
+    // before its form loads.
+    return checked ? <EmbeddedView {...view} /> : <CheckBeforeLoading runCheck={runCheck} />
+  }
   if (mode === "form") return <FormView {...view} />
   return <ElementsView {...view} />
 }
 
+/**
+ * For an address that came from the profile and hasn't been checked on this
+ * page: hosted and embedded need the check before anything of Stripe's loads.
+ */
+function CheckBeforeLoading({ runCheck }: { runCheck: () => Promise<void> }) {
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string>()
+  const go = async () => {
+    setError(undefined)
+    setBusy(true)
+    try {
+      await runCheck()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      {error && <Notice kind="error">{error}</Notice>}
+      <StepActions style={{ justifyContent: "flex-end" }}>
+        <Button variant="primary" onClick={go} disabled={busy}>
+          {busy ? "Checking your address…" : "Continue to payment"}
+        </Button>
+      </StepActions>
+    </>
+  )
+}
+
 /** Hosted payment happens on Stripe's page, so this section only sends the learner there. */
-function HostedPayment({ state }: { state: PlaygroundState }) {
+function HostedPayment({
+  state,
+  checked,
+  runCheck,
+}: {
+  state: PlaygroundState
+  checked: boolean
+  runCheck: () => Promise<void>
+}) {
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string>()
 
@@ -339,6 +445,8 @@ function HostedPayment({ state }: { state: PlaygroundState }) {
     setError(undefined)
     setBusy(true)
     try {
+      // MITx Online's checkout API runs the same check before it creates a session.
+      if (!checked) await runCheck()
       const res = await createSession("hosted_page", {
         branding: state.branding,
         discountCode: state.discountCode,

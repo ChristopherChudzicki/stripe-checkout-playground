@@ -277,8 +277,8 @@ function Sidebar() {
               <>
                 One page
                 <small>
-                  All three on one scrolling page. Form and Elements check the address when the learner
-                  pays; hosted and embedded lock payment until the address passes.
+                  All three on one scrolling page. A saved address shows as a summary; editing it hides
+                  payment until it&apos;s saved and checked again.
                 </small>
               </>
             ),
